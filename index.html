@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>8F7R_site_web - FeschLab3D Macro</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #8c8c8c; color: #f0ece5; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 10px 18px; display: flex; align-items: baseline; gap: 10px;
+    background: rgba(20,18,16,.85); border-bottom: 1px solid rgba(0,0,0,.25); }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+  header .appli { color: #d98a52; font-weight: 800; }
+  header { flex-wrap: wrap; row-gap: 6px; }
+  header .accueil { align-self: center; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 9px; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; color: #f0ece5; font-size: 13px; font-weight: 700; text-decoration: none; }
+  header .accueil:hover { background: rgba(255,255,255,.12); }
+  header .accueil svg { width: 15px; height: 15px; flex: 0 0 auto; }
+  header .accueil .fleche { opacity: .7; }
+  @media (max-width: 560px) { header .accueil .fleche { display: none; } header .accueil { padding: 4px 8px; } }
+  header .lig { color: #cfc7bb; font-weight: 500; font-size: 13px; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #stage canvas { display: block; }
+  #panel { position: absolute; top: 12px; right: 12px; width: 274px;
+    max-height: calc(100% - 24px); display: flex; flex-direction: column; overflow-y: auto;
+    background: rgba(20,18,16,.88); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px; padding: 10px 12px; }
+  /* overflow-wrap : le nom d'un partenaire peut être un seul mot long comme la séquence d'un ADN. */
+  .sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: #cfc7bb; margin: 10px 0 6px; overflow-wrap: anywhere; }
+  .sec:first-child { margin-top: 2px; }
+  label.row { display: flex; align-items: center; gap: 8px; font-size: 13px;
+    padding: 3px 0; cursor: pointer; color: #e6ded2; }
+  label.row.sub { padding-left: 16px; font-size: 12px; color: #d8d2c8; }
+  .rowslider { display: flex; flex-direction: column; gap: 3px; padding: 4px 0 2px; }
+  .rowslider label { font-size: 12px; color: #e6ded2; }
+  .rowslider input[type=range] { width: 100%; accent-color: #d98a52; }
+  .hint { font-size: 11px; color: #8a93a0; padding: 0 0 2px; }
+  .swatch { width: 22px; height: 0; border-top: 3px dashed #fff; flex: none; }
+  #panel input { accent-color: #d98a52; }
+  #stage .replier { position: absolute; top: 6px; right: 8px; z-index: 1;
+    background: rgba(255,255,255,.10); color: #e6ded2; border: 1px solid rgba(255,255,255,.18);
+    border-radius: 7px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  #stage .replier:hover { background: rgba(255,255,255,.18); }
+  #stage > .replie { width: auto; min-width: 0; padding: 0; border: none; background: none; }
+  #stage > .replie > :not(.replier) { display: none; }
+  #stage > .replie > .replier { position: static; padding: 7px 12px; font-size: 13px;
+    background: rgba(20,18,16,.88); border-color: rgba(255,255,255,.22); border-radius: 10px; }
+  #controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 9px 18px; background: rgba(20,18,16,.9); border-top: 1px solid rgba(0,0,0,.25); }
+  #controls .grp { display: flex; align-items: center; gap: 8px; }
+  #controls label { font-size: 13px; color: #e6ded2; }
+  #controls input[type=range] { width: 130px; accent-color: #d98a52; }
+  #controls button { background: rgba(255,255,255,.12); color: #f0ece5;
+    border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 6px 12px;
+    font-size: 13px; font-weight: 600; cursor: pointer; }
+  #controls button:hover { background: rgba(255,255,255,.2); }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; color: #efe8dd; font-size: 15px; }
+  /* Les ÉTIQUETTES (noms et longueurs) : un calque de texte PAR-DESSUS le rendu, placé à chaque
+     image — elles se lisent sur la paroi translucide, jamais cachées derrière le zinc. Mêmes
+     tailles et couleurs que le Viewer (STYLE_DES_NOMS, STYLE_DES_LONGUEURS de vtk_view.py). */
+  #etiquettes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .etiq { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    font: 700 15px/1.25 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #ffffff;
+    background: rgba(20,20,20,.55); padding: 0 3px; border-radius: 2px; }
+  .etiq.longueur { font-size: 13px; color: #d0d4dc; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./three/three.module.js",
+  "three/addons/": "./three/addons/"
+}}
+</script>
+</head>
+<body>
+<header><a class="accueil" href="https://feschlab3d.com/" title="Retour à l’accueil de FeschLab3D" aria-label="Retour à l’accueil de FeschLab3D"><span class="fleche" aria-hidden="true">←</span><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 1.6l5.2 1.9v4.2c0 3.3-2.2 5.8-5.2 6.8-3-1-5.2-3.5-5.2-6.8V3.5z"/><path d="M8 5.1l2 1.15v2.3L8 9.7l-2-1.15v-2.3z"/></svg></a><h1>8F7R_site_web</h1><span class="appli">FeschLab3D Macro</span>
+  <span class="lig" id="ligInfo"></span></header>
+<div id="stage">
+  <div id="etiquettes"></div>
+  <div id="panel">
+    <div class="sec">Protéine</div>
+    <label class="row"><input type="checkbox" id="ghost">
+      Surface fantôme (contexte)</label>
+    <div class="sec">Poche — ball-and-stick</div>
+    <label class="row"><input type="checkbox" id="residues" checked>
+      Afficher les résidus de la poche</label>
+    <div class="rowslider">
+      <label for="radius">Périmètre : <b id="radiusVal">4,5</b> Å</label>
+      <input type="range" id="radius" min="3" max="12" step="0.5" value="4.5">
+    </div>
+    <div class="hint" id="resCount"></div>
+    <div id="partenaireIci"></div>
+    <div class="sec">Ligand</div>
+    <label class="row sub"><input type="checkbox" id="ligand" checked>
+      Ball-and-stick</label>
+    <label class="row sub"><input type="checkbox" id="ligandesp">
+      Surface électrostatique</label>
+    <div class="sec" id="metalSec">Métal (cofacteur)</div>
+    <label class="row sub" id="metalRow"><input type="checkbox" id="metal" checked>
+      Ion métallique</label>
+    <div class="sec" id="caviteSec">Cavité — surface</div>
+    <label class="row sub" id="caviteRow"><input type="checkbox" id="pocketesp">
+      <span id="caviteLibelle">Surface électrostatique</span></label>
+    <div class="sec">Interactions</div>
+    <div id="interactions"></div>
+    <div id="nomsIci"></div>
+    <button type="button" class="replier" aria-expanded="true" title="Replier le panneau">Replier ▴</button>
+  </div>
+  <div id="loading">Chargement du modèle…</div>
+</div>
+<script>
+// Le panneau se replie (`_BOUTON_REPLIER`, github_publish_web.py) : au clic, et à l'ouverture
+// quand, ouvert, il passerait le milieu de la scène, où le modèle est cadré (un téléphone). La
+// règle suit le contenu qui arrive — les calques s'écrivent au chargement du modèle, et leurs
+// libellés élargissent un panneau sans largeur fixe — tant que personne n'a touché au panneau.
+(function () {
+  var bouton = document.querySelector('#stage .replier');
+  var panneau = bouton.parentElement;
+  function poser(replie) {
+    var texte = replie ? '☰ Calques' : 'Replier ▴';
+    panneau.classList.toggle('replie', replie);
+    bouton.setAttribute('aria-expanded', replie ? 'false' : 'true');
+    bouton.title = replie ? 'Déplier le panneau' : 'Replier le panneau';
+    // Le texte ne se réécrit que s'il change : réécrit, il serait un changement du contenu
+    // observé ci-dessous, qui relancerait la règle sans fin.
+    if (bouton.textContent !== texte) bouton.textContent = texte;
+  }
+  function regle() {
+    panneau.classList.remove('replie');            // la place qu'il prendrait, OUVERT
+    var scene = panneau.parentElement.getBoundingClientRect();
+    poser(panneau.getBoundingClientRect().left < scene.left + scene.width / 2);
+  }
+  var suivi = new MutationObserver(regle);
+  function lacher() { suivi.disconnect(); }
+  panneau.addEventListener('pointerdown', lacher);
+  panneau.addEventListener('keydown', lacher);
+  bouton.addEventListener('click', function () {
+    lacher(); poser(!panneau.classList.contains('replie'));
+  });
+  regle();
+  suivi.observe(panneau, { childList: true, subtree: true });
+})();
+</script>
+<div id="controls">
+  <div class="grp"><input type="checkbox" id="rot" checked>
+    <label for="rot">Autorotation</label></div>
+  <div class="grp"><label for="speed">Vitesse</label>
+    <input type="range" id="speed" min="0" max="60" value="15"></div>
+  <div class="grp"><label for="opacity">Opacité surfaces élec.</label>
+    <input type="range" id="opacity" min="10" max="100" value="55"></div>
+  <div class="grp"><button id="reset">Recadrer la vue</button></div>
+</div>
+<script>
+(function () {
+  var seen = [];
+  function show(kind, msg) {
+    if (seen.indexOf(kind + msg) >= 0) return;
+    seen.push(kind + msg);
+    var el = document.getElementById('loading');
+    if (!el) return;
+    // Du TEXTE, jamais du HTML : un message peut porter ce que le modèle a écrit (l'adresse
+    // d'une texture), et du balisage posé là irait chercher ce qu'il nomme.
+    var titre = document.createElement('b');
+    titre.textContent = 'Erreur détectée';
+    el.style.flexDirection = 'column';
+    el.replaceChildren(titre);
+    seen.forEach(function (m) {
+      var ligne = document.createElement('div'); ligne.textContent = m; el.appendChild(ligne);
+    });
+  }
+  window.addEventListener('error', function (e) {
+    if (e && e.target && (e.target.src || e.target.href))
+      show('ressource x ', (e.target.src || e.target.href));
+    else if (e && e.message)
+      show('JS x ', e.message + (e.filename ? ' @ ' + e.filename.replace(/^.*\//, '') + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason; show('promesse x ', (r && (r.message || r.stack)) || String(r));
+  });
+})();
+</script>
+<script type="application/json" id="donnees">{"modele": "model.glb", "spec": {"active": true, "ligand": "TYR + PRO + TRP + PHE + NH2", "ligand_nom": {"fr": "endomorphine-1", "en": "endomorphin-1"}, "pocket_residues": 20, "cutoff": 4.5, "rayon_du_voisinage": 12.5, "cote_de_la_cavite": [-0.0941, 0.2793, 0.9556], "parts": ["ghost", "ligand", "residues", "ligandesp", "pocketesp", "interionic", "interhbond", "interpi", "interpication", "interhydrophobic"], "residues": [{"part": "res0", "chain": "R", "seq": 66, "icode": "", "aa": "SER", "dist": 12.77}, {"part": "res1", "chain": "R", "seq": 69, "icode": "", "aa": "THR", "dist": 10.58}, {"part": "res2", "chain": "R", "seq": 70, "icode": "", "aa": "ALA", "dist": 9.54}, {"part": "res3", "chain": "R", "seq": 71, "icode": "", "aa": "ILE", "dist": 11.73}, {"part": "res4", "chain": "R", "seq": 72, "icode": "", "aa": "THR", "dist": 10.9}, {"part": "res5", "chain": "R", "seq": 73, "icode": "", "aa": "ILE", "dist": 6.12}, {"part": "res6", "chain": "R", "seq": 74, "icode": "", "aa": "MET", "dist": 6.93}, {"part": "res7", "chain": "R", "seq": 75, "icode": "", "aa": "ALA", "dist": 10.6}, {"part": "res8", "chain": "R", "seq": 76, "icode": "", "aa": "LEU", "dist": 9.48}, {"part": "res9", "chain": "R", "seq": 77, "icode": "", "aa": "TYR", "dist": 4.19}, {"part": "res10", "chain": "R", "seq": 78, "icode": "", "aa": "SER", "dist": 9.39}, {"part": "res11", "chain": "R", "seq": 79, "icode": "", "aa": "ILE", "dist": 11.94}, {"part": "res12", "chain": "R", "seq": 80, "icode": "", "aa": "VAL", "dist": 9.94}, {"part": "res13", "chain": "R", "seq": 81, "icode": "", "aa": "CYS", "dist": 10.43}, {"part": "res14", "chain": "R", "seq": 82, "icode": "", "aa": "VAL", "dist": 13.28}, {"part": "res15", "chain": "R", "seq": 115, "icode": "", "aa": "ALA", "dist": 10.64}, {"part": "res16", "chain": "R", "seq": 116, "icode": "", "aa": "ASP", "dist": 11.04}, {"part": "res17", "chain": "R", "seq": 117, "icode": "", "aa": "ALA", "dist": 12.14}, {"part": "res18", "chain": "R", "seq": 118, "icode": "", "aa": "LEU", "dist": 9.5}, {"part": "res19", "chain": "R", "seq": 119, "icode": "", "aa": "ALA", "dist": 7.24}, {"part": "res20", "chain": "R", "seq": 120, "icode": "", "aa": "THR", "dist": 9.23}, {"part": "res21", "chain": "R", "seq": 121, "icode": "", "aa": "SER", "dist": 8.56}, {"part": "res22", "chain": "R", "seq": 122, "icode": "", "aa": "THR", "dist": 5.15}, {"part": "res23", "chain": "R", "seq": 123, "icode": "", "aa": "LEU", "dist": 5.29}, {"part": "res24", "chain": "R", "seq": 124, "icode": "", "aa": "PRO", "dist": 7.91}, {"part": "res25", "chain": "R", "seq": 125, "icode": "", "aa": "PHE", "dist": 4.97}, {"part": "res26", "chain": "R", "seq": 126, "icode": "", "aa": "GLN", "dist": 3.25}, {"part": "res27", "chain": "R", "seq": 127, "icode": "", "aa": "SER", "dist": 4.69}, {"part": "res28", "chain": "R", "seq": 128, "icode": "", "aa": "VAL", "dist": 6.65}, {"part": "res29", "chain": "R", "seq": 129, "icode": "", "aa": "ASN", "dist": 2.74}, {"part": "res30", "chain": "R", "seq": 130, "icode": "", "aa": "TYR", "dist": 3.56}, {"part": "res31", "chain": "R", "seq": 131, "icode": "", "aa": "LEU", "dist": 6.54}, {"part": "res32", "chain": "R", "seq": 132, "icode": "", "aa": "MET", "dist": 8.48}, {"part": "res33", "chain": "R", "seq": 133, "icode": "", "aa": "GLY", "dist": 6.91}, {"part": "res34", "chain": "R", "seq": 134, "icode": "", "aa": "THR", "dist": 7.25}, {"part": "res35", "chain": "R", "seq": 135, "icode": "", "aa": "TRP", "dist": 3.56}, {"part": "res36", "chain": "R", "seq": 136, "icode": "", "aa": "PRO", "dist": 9.15}, {"part": "res37", "chain": "R", "seq": 137, "icode": "", "aa": "PHE", "dist": 7.3}, {"part": "res38", "chain": "R", "seq": 138, "icode": "", "aa": "GLY", "dist": 8.44}, {"part": "res39", "chain": "R", "seq": 139, "icode": "", "aa": "THR", "dist": 9.26}, {"part": "res40", "chain": "R", "seq": 140, "icode": "", "aa": "ILE", "dist": 9.57}, {"part": "res41", "chain": "R", "seq": 141, "icode": "", "aa": "LEU", "dist": 6.33}, {"part": "res42", "chain": "R", "seq": 142, "icode": "", "aa": "CYS", "dist": 5.22}, {"part": "res43", "chain": "R", "seq": 143, "icode": "", "aa": "LYS", "dist": 7.35}, {"part": "res44", "chain": "R", "seq": 144, "icode": "", "aa": "ILE", "dist": 7.32}, {"part": "res45", "chain": "R", "seq": 145, "icode": "", "aa": "VAL", "dist": 3.84}, {"part": "res46", "chain": "R", "seq": 146, "icode": "", "aa": "ILE", "dist": 3.59}, {"part": "res47", "chain": "R", "seq": 147, "icode": "", "aa": "SER", "dist": 6.6}, {"part": "res48", "chain": "R", "seq": 148, "icode": "", "aa": "ILE", "dist": 7.71}, {"part": "res49", "chain": "R", "seq": 149, "icode": "", "aa": "ASP", "dist": 3.33}, {"part": "res50", "chain": "R", "seq": 150, "icode": "", "aa": "TYR", "dist": 3.45}, {"part": "res51", "chain": "R", "seq": 151, "icode": "", "aa": "TYR", "dist": 7.78}, {"part": "res52", "chain": "R", "seq": 152, "icode": "", "aa": "ASN", "dist": 8.07}, {"part": "res53", "chain": "R", "seq": 153, "icode": "", "aa": "MET", "dist": 3.87}, {"part": "res54", "chain": "R", "seq": 154, "icode": "", "aa": "PHE", "dist": 6.61}, {"part": "res55", "chain": "R", "seq": 155, "icode": "", "aa": "THR", "dist": 10.27}, {"part": "res56", "chain": "R", "seq": 156, "icode": "", "aa": "SER", "dist": 10.7}, {"part": "res57", "chain": "R", "seq": 157, "icode": "", "aa": "ILE", "dist": 7.77}, {"part": "res58", "chain": "R", "seq": 158, "icode": "", "aa": "PHE", "dist": 12.48}, {"part": "res59", "chain": "R", "seq": 160, "icode": "", "aa": "LEU", "dist": 13.36}, {"part": "res60", "chain": "R", "seq": 197, "icode": "", "aa": "SER", "dist": 12.13}, {"part": "res61", "chain": "R", "seq": 200, "icode": "", "aa": "ILE", "dist": 8.51}, {"part": "res62", "chain": "R", "seq": 201, "icode": "", "aa": "GLY", "dist": 11.57}, {"part": "res63", "chain": "R", "seq": 203, "icode": "", "aa": "PRO", "dist": 12.77}, {"part": "res64", "chain": "R", "seq": 204, "icode": "", "aa": "VAL", "dist": 8.31}, {"part": "res65", "chain": "R", "seq": 205, "icode": "", "aa": "MET", "dist": 10.92}, {"part": "res66", "chain": "R", "seq": 207, "icode": "", "aa": "MET", "dist": 11.0}, {"part": "res67", "chain": "R", "seq": 208, "icode": "", "aa": "ALA", "dist": 8.26}, {"part": "res68", "chain": "R", "seq": 209, "icode": "", "aa": "THR", "dist": 7.84}, {"part": "res69", "chain": "R", "seq": 210, "icode": "", "aa": "THR", "dist": 8.54}, {"part": "res70", "chain": "R", "seq": 211, "icode": "", "aa": "LYS", "dist": 9.98}, {"part": "res71", "chain": "R", "seq": 212, "icode": "", "aa": "TYR", "dist": 12.42}, {"part": "res72", "chain": "R", "seq": 213, "icode": "", "aa": "ARG", "dist": 8.6}, {"part": "res73", "chain": "R", "seq": 214, "icode": "", "aa": "GLN", "dist": 12.98}, {"part": "res74", "chain": "R", "seq": 216, "icode": "", "aa": "SER", "dist": 9.93}, {"part": "res75", "chain": "R", "seq": 217, "icode": "", "aa": "ILE", "dist": 8.1}, {"part": "res76", "chain": "R", "seq": 218, "icode": "", "aa": "ASP", "dist": 5.3}, {"part": "res77", "chain": "R", "seq": 219, "icode": "", "aa": "CYS", "dist": 2.63}, {"part": "res78", "chain": "R", "seq": 220, "icode": "", "aa": "THR", "dist": 4.7}, {"part": "res79", "chain": "R", "seq": 221, "icode": "", "aa": "LEU", "dist": 6.39}, {"part": "res80", "chain": "R", "seq": 222, "icode": "", "aa": "THR", "dist": 9.89}, {"part": "res81", "chain": "R", "seq": 223, "icode": "", "aa": "PHE", "dist": 9.25}, {"part": "res82", "chain": "R", "seq": 227, "icode": "", "aa": "THR", "dist": 13.18}, {"part": "res83", "chain": "R", "seq": 228, "icode": "", "aa": "TRP", "dist": 12.12}, {"part": "res84", "chain": "R", "seq": 229, "icode": "", "aa": "TYR", "dist": 12.2}, {"part": "res85", "chain": "R", "seq": 230, "icode": "", "aa": "TRP", "dist": 10.29}, {"part": "res86", "chain": "R", "seq": 231, "icode": "", "aa": "GLU", "dist": 7.52}, {"part": "res87", "chain": "R", "seq": 232, "icode": "", "aa": "ASN", "dist": 7.96}, {"part": "res88", "chain": "R", "seq": 233, "icode": "", "aa": "LEU", "dist": 8.49}, {"part": "res89", "chain": "R", "seq": 234, "icode": "", "aa": "LEU", "dist": 5.65}, {"part": "res90", "chain": "R", "seq": 235, "icode": "", "aa": "LYS", "dist": 3.97}, {"part": "res91", "chain": "R", "seq": 236, "icode": "", "aa": "ILE", "dist": 5.88}, {"part": "res92", "chain": "R", "seq": 237, "icode": "", "aa": "CYS", "dist": 7.29}, {"part": "res93", "chain": "R", "seq": 238, "icode": "", "aa": "VAL", "dist": 3.74}, {"part": "res94", "chain": "R", "seq": 239, "icode": "", "aa": "PHE", "dist": 4.96}, {"part": "res95", "chain": "R", "seq": 240, "icode": "", "aa": "ILE", "dist": 7.66}, {"part": "res96", "chain": "R", "seq": 241, "icode": "", "aa": "PHE", "dist": 9.37}, {"part": "res97", "chain": "R", "seq": 242, "icode": "", "aa": "ALA", "dist": 6.55}, {"part": "res98", "chain": "R", "seq": 243, "icode": "", "aa": "PHE", "dist": 8.19}, {"part": "res99", "chain": "R", "seq": 244, "icode": "", "aa": "ILE", "dist": 10.61}, {"part": "res100", "chain": "R", "seq": 245, "icode": "", "aa": "MET", "dist": 12.97}, {"part": "res101", "chain": "R", "seq": 246, "icode": "", "aa": "PRO", "dist": 11.61}, {"part": "res102", "chain": "R", "seq": 247, "icode": "", "aa": "VAL", "dist": 12.75}, {"part": "res103", "chain": "R", "seq": 291, "icode": "", "aa": "PHE", "dist": 11.79}, {"part": "res104", "chain": "R", "seq": 292, "icode": "", "aa": "ILE", "dist": 12.78}, {"part": "res105", "chain": "R", "seq": 293, "icode": "", "aa": "VAL", "dist": 12.42}, {"part": "res106", "chain": "R", "seq": 294, "icode": "", "aa": "CYS", "dist": 8.95}, {"part": "res107", "chain": "R", "seq": 295, "icode": "", "aa": "TRP", "dist": 5.08}, {"part": "res108", "chain": "R", "seq": 296, "icode": "", "aa": "THR", "dist": 9.32}, {"part": "res109", "chain": "R", "seq": 297, "icode": "", "aa": "PRO", "dist": 8.9}, {"part": "res110", "chain": "R", "seq": 298, "icode": "", "aa": "ILE", "dist": 4.01}, {"part": "res111", "chain": "R", "seq": 299, "icode": "", "aa": "HIS", "dist": 4.31}, {"part": "res112", "chain": "R", "seq": 300, "icode": "", "aa": "ILE", "dist": 7.97}, {"part": "res113", "chain": "R", "seq": 301, "icode": "", "aa": "TYR", "dist": 7.68}, {"part": "res114", "chain": "R", "seq": 302, "icode": "", "aa": "VAL", "dist": 3.36}, {"part": "res115", "chain": "R", "seq": 303, "icode": "", "aa": "ILE", "dist": 6.11}, {"part": "res116", "chain": "R", "seq": 304, "icode": "", "aa": "ILE", "dist": 9.05}, {"part": "res117", "chain": "R", "seq": 305, "icode": "", "aa": "LYS", "dist": 7.19}, {"part": "res118", "chain": "R", "seq": 306, "icode": "", "aa": "ALA", "dist": 7.71}, {"part": "res119", "chain": "R", "seq": 307, "icode": "", "aa": "LEU", "dist": 10.49}, {"part": "res120", "chain": "R", "seq": 310, "icode": "", "aa": "ILE", "dist": 11.75}, {"part": "res121", "chain": "R", "seq": 312, "icode": "", "aa": "GLU", "dist": 10.97}, {"part": "res122", "chain": "R", "seq": 313, "icode": "", "aa": "THR", "dist": 12.9}, {"part": "res123", "chain": "R", "seq": 316, "icode": "", "aa": "GLN", "dist": 10.12}, {"part": "res124", "chain": "R", "seq": 317, "icode": "", "aa": "THR", "dist": 8.37}, {"part": "res125", "chain": "R", "seq": 318, "icode": "", "aa": "VAL", "dist": 10.59}, {"part": "res126", "chain": "R", "seq": 319, "icode": "", "aa": "SER", "dist": 9.43}, {"part": "res127", "chain": "R", "seq": 320, "icode": "", "aa": "TRP", "dist": 3.53}, {"part": "res128", "chain": "R", "seq": 321, "icode": "", "aa": "HIS", "dist": 3.79}, {"part": "res129", "chain": "R", "seq": 322, "icode": "", "aa": "PHE", "dist": 8.86}, {"part": "res130", "chain": "R", "seq": 323, "icode": "", "aa": "CYS", "dist": 6.63}, {"part": "res131", "chain": "R", "seq": 324, "icode": "", "aa": "ILE", "dist": 3.83}, {"part": "res132", "chain": "R", "seq": 325, "icode": "", "aa": "ALA", "dist": 7.31}, {"part": "res133", "chain": "R", "seq": 326, "icode": "", "aa": "LEU", "dist": 8.23}, {"part": "res134", "chain": "R", "seq": 327, "icode": "", "aa": "GLY", "dist": 6.06}, {"part": "res135", "chain": "R", "seq": 328, "icode": "", "aa": "TYR", "dist": 3.46}, {"part": "res136", "chain": "R", "seq": 329, "icode": "", "aa": "THR", "dist": 9.28}, {"part": "res137", "chain": "R", "seq": 330, "icode": "", "aa": "ASN", "dist": 10.42}, {"part": "res138", "chain": "R", "seq": 331, "icode": "", "aa": "SER", "dist": 8.95}, {"part": "res139", "chain": "R", "seq": 332, "icode": "", "aa": "CYS", "dist": 12.07}, {"part": "res140", "chain": "R", "seq": 334, "icode": "", "aa": "ASN", "dist": 12.89}], "partners": [], "labels": [{"part": "res26", "chain": "R", "seq": 126, "icode": "", "aa": "GLN", "name": "Gln 126", "pos": [143.381, 133.98, 123.151]}, {"part": "res29", "chain": "R", "seq": 129, "icode": "", "aa": "ASN", "name": "Asn 129", "pos": [144.364, 138.046, 125.687]}, {"part": "res30", "chain": "R", "seq": 130, "icode": "", "aa": "TYR", "name": "Tyr 130", "pos": [146.798, 135.996, 127.789]}, {"part": "res35", "chain": "R", "seq": 135, "icode": "", "aa": "TRP", "name": "Trp 135", "pos": [140.723, 142.473, 125.839]}, {"part": "res45", "chain": "R", "seq": 145, "icode": "", "aa": "VAL", "name": "Val 145", "pos": [135.458, 135.043, 118.422]}, {"part": "res46", "chain": "R", "seq": 146, "icode": "", "aa": "ILE", "name": "Ile 146", "pos": [133.772, 133.394, 121.444]}, {"part": "res49", "chain": "R", "seq": 149, "icode": "", "aa": "ASP", "name": "Asp 149", "pos": [135.263, 128.978, 119.234]}, {"part": "res50", "chain": "R", "seq": 150, "icode": "", "aa": "TYR", "name": "Tyr 150", "pos": [132.296, 127.403, 121.073]}, {"part": "res77", "chain": "R", "seq": 219, "icode": "", "aa": "CYS", "name": "Cys 219", "pos": [135.977, 139.14, 127.397]}, {"part": "res93", "chain": "R", "seq": 238, "icode": "", "aa": "VAL", "name": "Val 238", "pos": [129.443, 121.172, 126.998]}, {"part": "res114", "chain": "R", "seq": 302, "icode": "", "aa": "VAL", "name": "Val 302", "pos": [137.582, 121.899, 133.927]}, {"part": "res127", "chain": "R", "seq": 320, "icode": "", "aa": "TRP", "name": "Trp 320", "pos": [145.805, 124.503, 132.542]}, {"part": "res128", "chain": "R", "seq": 321, "icode": "", "aa": "HIS", "name": "His 321", "pos": [147.505, 125.747, 129.386]}, {"part": "res131", "chain": "R", "seq": 324, "icode": "", "aa": "ILE", "name": "Ile 324", "pos": [144.03, 123.61, 126.536]}], "charges": {"res16": [[139.926, 119.275, 112.335, -1, 0.43]], "res43": [[126.335, 142.081, 121.628, 1, 0.43]], "res49": [[137.829, 129.124, 121.889, -1, 0.43]], "res70": [[129.415, 141.48, 135.655, 1, 0.43]], "res72": [[135.389, 137.592, 135.061, 1, 0.43]], "res76": [[137.104, 138.442, 133.036, -1, 0.43]], "res86": [[131.721, 130.399, 135.522, -1, 0.43]], "res90": [[133.389, 127.196, 135.583, 1, 0.43]], "res117": [[140.803, 128.495, 135.933, 1, 0.43]], "res121": [[147.087, 133.507, 138.764, -1, 0.43]], "ligand": [[137.305, 126.352, 123.653, 1, 0.43]]}, "interactions": [{"type": "ionic", "a": [137.305, 126.352, 123.653], "b": [137.5505, 128.337, 121.181], "porteur": "ligand", "part": "res49", "dist": 3.33}, {"type": "hbond", "a": [140.893, 134.436, 127.134], "b": [140.67206287470714, 136.42978388915054, 126.09137332157806], "porteur": "ligand", "part": "res29", "dist": 2.74}, {"type": "hbond", "a": [138.2082011536423, 136.1695077691797, 127.00687800015179], "b": [136.262, 136.828, 127.94], "porteur": "ligand", "part": "res77", "dist": 2.63}, {"type": "pi", "a": [143.87416666666664, 131.15399999999997, 126.92433333333334], "b": [147.439, 129.23600000000002, 129.9436], "porteur": "ligand", "part": "res128", "dist": 3.79}, {"type": "pication", "a": [137.305, 126.352, 123.653], "b": [132.47883333333334, 128.6005, 124.70166666666667], "porteur": "ligand", "part": "res50", "dist": 3.45}, {"type": "hydrophobic", "a": [138.955, 126.17, 129.217], "b": [140.091, 126.499, 132.542], "porteur": "ligand", "part": "res127", "dist": 3.53}, {"type": "hydrophobic", "a": [144.717, 130.829, 125.875], "b": [143.043, 132.493, 123.229], "porteur": "ligand", "part": "res26", "dist": 3.25}, {"type": "hydrophobic", "a": [138.236, 135.566, 124.205], "b": [140.093, 138.296, 122.882], "porteur": "ligand", "part": "res35", "dist": 3.56}, {"type": "hydrophobic", "a": [145.025, 131.882, 126.702], "b": [147.231, 134.552, 127.541], "porteur": "ligand", "part": "res30", "dist": 3.56}, {"type": "hydrophobic", "a": [137.703, 133.573, 122.953], "b": [134.351, 134.712, 123.524], "porteur": "ligand", "part": "res46", "dist": 3.59}, {"type": "hydrophobic", "a": [135.066, 122.703, 127.892], "b": [131.622, 122.274, 126.335], "porteur": "ligand", "part": "res93", "dist": 3.74}, {"type": "hydrophobic", "a": [138.121, 134.906, 123.016], "b": [137.839, 134.736, 119.193], "porteur": "ligand", "part": "res45", "dist": 3.84}, {"type": "hydrophobic", "a": [138.955, 126.17, 129.217], "b": [142.909, 126.665, 128.634], "porteur": "ligand", "part": "res131", "dist": 3.83}, {"type": "hydrophobic", "a": [138.955, 126.17, 129.217], "b": [137.971, 123.021, 131.717], "porteur": "ligand", "part": "res114", "dist": 3.36}], "interaction_counts": {"hbond": 2, "ionic": 1, "metal": 0, "pi": 1, "pication": 1, "hydrophobic": 9}, "interaction_style": {"hbond": {"label": "Liaisons hydrogène", "color": "#35c1ff"}, "ionic": {"label": "Ponts salins (ioniques)", "color": "#ffd23f"}, "metal": {"label": "Coordination métallique", "color": "#d0d4dc"}, "pi": {"label": "Empilement π (aromatique)", "color": "#e879f9"}, "pication": {"label": "π-cation", "color": "#ff8a5c"}, "hydrophobic": {"label": "Contacts de van der Waals", "color": "#8ee06a"}}}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+function orienterSelonSesAxes(root, garder = () => true, coteDeLaCavite = null) {
+  root.updateMatrixWorld(true);
+  let total = 0;
+  root.traverse(o => { if (o.isMesh && garder(o) && o.geometry.attributes.position) total += o.geometry.attributes.position.count; });
+  const pas = Math.max(1, Math.floor(total / 200000));
+  const p = new THREE.Vector3(), m = new THREE.Vector3(), s = [0, 0, 0, 0, 0, 0];
+  let n = 0;
+  root.traverse(o => {
+    const pos = o.isMesh && garder(o) && o.geometry.attributes.position;
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i += pas) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      m.add(p); n++;
+      s[0] += p.x * p.x; s[1] += p.y * p.y; s[2] += p.z * p.z;
+      s[3] += p.x * p.y; s[4] += p.x * p.z; s[5] += p.y * p.z;
+    }
+  });
+  if (n < 3) return;
+  m.divideScalar(n);
+  const C = new THREE.Matrix3().set(
+    s[0] / n - m.x * m.x, s[3] / n - m.x * m.y, s[4] / n - m.x * m.z,
+    s[3] / n - m.x * m.y, s[1] / n - m.y * m.y, s[5] / n - m.y * m.z,
+    s[4] / n - m.x * m.z, s[5] / n - m.y * m.z, s[2] / n - m.z * m.z);
+  const trace = C.elements[0] + C.elements[4] + C.elements[8];
+  if (!(trace > 0)) return;
+  const puissance = (M, v) => { for (let k = 0; k < 100; k++) v.applyMatrix3(M).normalize(); return v; };
+  const signeFixe = v => {
+    const a = [v.x, v.y, v.z], i = a.map(Math.abs).indexOf(Math.max(...a.map(Math.abs)));
+    return a[i] < 0 ? v.negate() : v;
+  };
+  const long = signeFixe(puissance(C, new THREE.Vector3(1, 0.7, 0.3).normalize()));
+  // le plus court : le plus long de (trace·I − C), dont les valeurs propres sont trace − λ
+  const D = C.clone().multiplyScalar(-1);
+  D.elements[0] += trace; D.elements[4] += trace; D.elements[8] += trace;
+  const court = puissance(D, new THREE.Vector3(0.3, 0.7, 1).normalize());
+  signeFixe(court.sub(long.clone().multiplyScalar(court.dot(long))).normalize());
+  if (coteDeLaCavite && court.dot(coteDeLaCavite) < 0) court.negate();
+  const moyen = new THREE.Vector3().crossVectors(long, court);      // X = Y × Z
+  const base = new THREE.Matrix4().makeBasis(moyen, long, court);   // X→moyen, Y→long, Z→court
+  root.quaternion.premultiply(new THREE.Quaternion().setFromRotationMatrix(base).invert());
+  root.updateMatrixWorld(true);
+}
+function lisserCeQuiNAPasDeNormales(root) {
+  root.traverse(o => {
+    if (!o.isMesh || o.geometry.attributes.normal) return;
+    o.geometry.computeVertexNormals();
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (m && m.flatShading) { m.flatShading = false; m.needsUpdate = true; }
+    });
+  });
+}
+function nomBrut(o, gltf) {
+  const parser = gltf && gltf.parser;
+  if (!parser || !parser.associations || !parser.json) return null;
+  let assoc = parser.associations.get(o);
+  if (assoc && typeof assoc.nodes !== 'number' && typeof assoc.primitives === 'number' && o.parent) {
+    const groupe = parser.associations.get(o.parent);
+    if (groupe && groupe.meshes === assoc.meshes) assoc = groupe;
+  }
+  if (!assoc || typeof assoc.nodes !== 'number') return null;
+  const noeud = parser.json.nodes[assoc.nodes];
+  return noeud && typeof noeud.name === 'string' ? noeud.name : null;
+}
+const TAILLE_DU_SIGNE = 0.8;                    // Å : le diamètre du rond
+const AVANCE_DU_SIGNE = 1.5;                    // Å : vers l'œil, devant les atomes liés au sien
+const COULEUR_DU_SIGNE = { positif: '#1547c0', negatif: '#c01818' };
+
+// Le rond et son signe. Les barres sont dessinées, pas écrites : centrées quelle que soit la police.
+function matiereDuSigne(q) {
+  const toile = document.createElement('canvas');
+  toile.width = toile.height = 128;
+  const c = toile.getContext('2d'), couleur = q > 0 ? COULEUR_DU_SIGNE.positif : COULEUR_DU_SIGNE.negatif;
+  c.fillStyle = '#ffffff'; c.strokeStyle = couleur; c.lineWidth = 12;
+  c.beginPath(); c.arc(64, 64, 57, 0, 2 * Math.PI); c.fill(); c.stroke();
+  c.fillStyle = couleur;
+  const seul = Math.abs(q) === 1, x = seul ? 64 : 88, bras = seul ? 32 : 19, demi = seul ? 8 : 6;
+  c.fillRect(x - bras, 64 - demi, 2 * bras, 2 * demi);
+  if (q > 0) c.fillRect(x - demi, 64 - bras, 2 * demi, 2 * bras);
+  if (!seul) {
+    c.font = '700 72px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(Math.abs(q)), 42, 68);
+  }
+  const carte = new THREE.CanvasTexture(toile);
+  carte.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.PointsMaterial({ map: carte, alphaTest: 0.5, toneMapped: false,
+    size: TAILLE_DU_SIGNE / Math.tan(camera.fov * Math.PI / 360) });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float rayon;\n' + shader.vertexShader
+      .replace('#include <project_vertex>', '#include <project_vertex>\n'
+        + 'mvPosition.xyz += vec3( vec2( 0.7071 * ( rayon + ' + (TAILLE_DU_SIGNE / 2).toFixed(3) + ' ) ), '
+        + AVANCE_DU_SIGNE.toFixed(3) + ' );\n'
+        + 'gl_Position = projectionMatrix * mvPosition;');
+  };
+  m.customProgramCacheKey = () => 'feschlab3d-charges';
+  return m;
+}
+
+// { calque: [Points, …] } — `charges` : { calque: [[x, y, z, charge, rayon de la bille], …] }, celles du sidecar.
+// Une charge illisible n'est pas dessinée. Les signes sont posés sous `racine`, dont ils suivent l'orientation.
+function poserLesCharges(racine, charges) {
+  const poses = Object.create(null), matieres = new Map();
+  for (const calque of Object.keys(charges || {})) {
+    const parCharge = new Map();
+    for (const e of charges[calque]) {
+      if (!Array.isArray(e) || e.length !== 5 || !e.every(Number.isFinite)
+          || !e[3] || !Number.isInteger(e[3])) continue;
+      if (!parCharge.has(e[3])) parCharge.set(e[3], []);
+      parCharge.get(e[3]).push(e);
+    }
+    if (!parCharge.size) continue;
+    poses[calque] = [...parCharge].map(([q, liste]) => {
+      if (!matieres.has(q)) matieres.set(q, matiereDuSigne(q));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(liste.flatMap(e => e.slice(0, 3)), 3));
+      g.setAttribute('rayon', new THREE.Float32BufferAttribute(liste.map(e => e[4]), 1));
+      const signes = new THREE.Points(g, matieres.get(q));
+      racine.add(signes);
+      return signes;
+    });
+  }
+  return poses;
+}
+
+// L'adresse du modèle et son sidecar viennent du bloc de données : des DONNÉES, jamais du code.
+// Lues SANS HÉRITAGE (`_en_bloc_de_donnees`) : chaque objet du bloc est sans prototype, si bien
+// qu'une clé venue des données — « constructor », « __proto__ » — n'y lit jamais Object.prototype.
+const DONNEES = JSON.parse(document.getElementById('donnees').textContent, (cle, v) =>
+  (v && typeof v === 'object' && !Array.isArray(v)) ? Object.assign(Object.create(null), v) : v);
+const SPEC = DONNEES.spec;
+
+// UN ZERO NE TIENT PAS LIEU D'ABSENCE, ET CETTE PAGE PART AVEC L'ELEVE.
+// `SPEC.pocket_residues || 0` rendait « 0 résidu de poche » dans QUATRE cas qui ne
+// disent pas la meme chose : cle absente, valeur nulle, valeur illisible, et zero
+// ecrit expres. Le meme defaut vivait sur le rayon, ou `.toFixed` aurait en plus leve
+// sur une chaine et casse le script entier. Ici, ce qui n'est pas un nombre fini se
+// DIT ; un zero ecrit expres reste un zero.
+// (Le `|| 0` de la ligne ~1026 reste : il compte des interactions reellement listees,
+//  et zero y veut dire zero.)
+const nRes = Number.isFinite(SPEC.pocket_residues) ? SPEC.pocket_residues : null;
+const rayon = Number.isFinite(SPEC.cutoff) ? SPEC.cutoff : null;
+// LE BANDEAU, pour un élève : le ligand par son nom, son code de la PDB entre parenthèses ; qu'il est un
+// modèle quand le cristal ne le montre pas ; la poche ; une protéine mutée près de lui. Un champ que le
+// fichier n'a pas — un modèle d'avant — ne dit rien. Relu le 23/12 : « Ligand ACH - 14 residus de poche
+// (rayon 4.5 A) ». Il s'écrit avant que la scène ne se mesure : sur un téléphone, il passe à la ligne et
+// grandit l'en-tête.
+const nomDuLigand = SPEC.ligand_nom && SPEC.ligand_nom.fr;
+const li = SPEC.ligand ? [
+  'Ligand : ' + (nomDuLigand ? nomDuLigand + ' (' + SPEC.ligand + ')' : SPEC.ligand),
+  ...(SPEC.ligand_modelise === true ? ['modèle placé par les auteurs : le cristal ne le montre pas'] : []),
+  (nRes === null
+      ? 'le fichier n\'indique pas le nombre de résidus de poche'
+      : nRes + ' résidu' + (nRes <= 1 ? '' : 's') + ' de poche')             // le pluriel commence à deux
+    + (rayon === null ? ' (rayon non indiqué)' : ' (rayon ' + rayon.toFixed(1).replace('.', ',') + '\u00a0Å)'),
+  ...((SPEC.mutations || []).length ? ['protéine mutée : ' + SPEC.mutations.join(', ')] : []),
+].join(' · ') : '';
+document.getElementById('ligInfo').textContent = li;
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.LinearToneMapping;
+renderer.toneMappingExposure = 1.25;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8c8c8c);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd0d0d0, 0.95));
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+
+const camera = new THREE.PerspectiveCamera(45, stage.clientWidth / stage.clientHeight, 0.1, 100000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.5;
+
+const draco = new DRACOLoader();
+draco.setDecoderPath('draco/');            // servi par la page ; chargé pour un modèle Draco seulement
+const loader = new GLTFLoader();
+loader.setDRACOLoader(draco);
+
+// --- état : un « part » par couche. ghost/ligand/ligandesp/pocketesp = cases ;
+//     res0/res1/... = résidus du ball-and-stick complet, montrés selon le périmètre. ---
+// Tables indexées par une donnée : SANS HÉRITAGE, comme les données (voir le modulaire).
+const byPart = Object.create(null);      // part -> [meshes]
+const espMaterials = new Set();          // matériaux des surfaces élec. (curseur d'opacité)
+const residueDist = Object.create(null); // res{n} (ball-and-stick) -> distance au ligand (Å)
+(SPEC.residues || []).forEach(r => { residueDist[r.part] = r.dist; });
+let fitState = null;
+let racine = null;                       // le modèle chargé : les étiquettes s'y ancrent
+
+function parsePart(name) {
+  const s = String(name);
+  const us = s.lastIndexOf('__');
+  const base = us >= 0 ? s.slice(0, us) : s;
+  const t = base.split('~');
+  if (t.length < 3 || t[0] !== 'as') return null;
+  return t[1];
+}
+function isResidue(part) { return Object.prototype.hasOwnProperty.call(residueDist, part); }
+// La PAROI de la cavité est découpée par résidu : « res0esp » est le morceau de paroi du
+// résidu « res0 » — il suit la case « Cavité » ET le périmètre de SON résidu (réplique de
+// model.active_site_part_visible du visualiseur Qt). Jusqu'au 13/10 la page ne connaissait
+// que « pocketesp » : les morceaux de paroi restaient toujours visibles et hors du curseur.
+function residueOfEsp(part) {
+  const s = String(part);
+  return s.endsWith('esp') && isResidue(s.slice(0, -3)) ? s.slice(0, -3) : null;
+}
+function isWallPart(part) { return residueOfEsp(part) !== null || part === 'pocketesp'; }
+function isEspPart(part) { return part === 'ligandesp' || isWallPart(part); }
+// Les deux parts qui dessinent les bouts d'une pièce d'interaction (JP, 12/12 : « affiliées au
+// bon calque ») : « as~inter{type}~{propriétaire}_{porteur} » → [propriétaire, porteur] ; null
+// pour l'index 0 des modèles d'avant (la case seule). Réplique de model.proprietaire_et_porteur.
+// « partner » : le partenaire macromoléculaire, sa propre case (JP, 12/12 : « l'inhibiteur doit
+// pouvoir s'afficher indépendamment du reste »).
+const PART_QUI_DESSINE = /^(res\d+|ligand|metal|partner)$/;
+function boutsDuNoeud(name) {
+  const s = String(name);
+  const us = s.lastIndexOf('__');
+  const t = (us >= 0 ? s.slice(0, us) : s).replace(/\.\d+$/, '').split('~');
+  if (t.length !== 3 || t[0] !== 'as' || !t[1].startsWith('inter') || t[1] === 'inter') return null;
+  const bouts = t[2].split('_');
+  return bouts.length === 2 && bouts.every(b => PART_QUI_DESSINE.test(b)) ? bouts : null;
+}
+// Range un maillage du modèle sous son « part », avec les bouts d'une pièce d'interaction ; les
+// surfaces électrostatiques (paroi par résidu + peau du ligand) entrent au curseur d'opacité.
+// `nom` : le nom du FICHIER (`nomBrut`) — dans `o.name`, three.js a effacé le point d'un
+// `….001`, et `boutsDuNoeud` ne pouvait plus le retirer.
+function ranger(o, nom) {
+  const part = nom === null ? null : parsePart(nom);
+  if (!part) return;
+  (byPart[part] = byPart[part] || []).push(o);
+  o.userData.part = part;
+  o.userData.bouts = boutsDuNoeud(nom);
+  if (isEspPart(part)) {
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(mm => {
+      if (!mm) return;
+      mm.userData = Object.assign({}, mm.userData, { wall: isWallPart(part) });
+      if (isWallPart(part)) armerLaParoi(mm);
+      espMaterials.add(mm);
+    });
+  }
+}
+// Une section sans couche ne s'offre pas — « Métal » sans ion hors du ligand, « Cavité » sans
+// morceau de paroi —, comme dans le visualiseur : une case qui ne commande rien trompe l'élève.
+function masquerLesSectionsVides() {
+  const masquer = (ids) => ids.forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+  if (!byPart['metal']) masquer(['metalSec', 'metalRow']);
+  if (!Object.keys(byPart).some(isWallPart)) masquer(['caviteSec', 'caviteRow']);
+}
+// La case de la paroi dit ce qu'elle commande, comme celle du visualiseur
+// (`panels.ActiveSitePanel.configure`) : « Surface électrostatique » pour la paroi d'un seul
+// tenant ; « (suit le périmètre) » pour les morceaux par résidu d'un GLB d'avant le 12/12, que
+// le curseur de périmètre découpe encore (`partVisible`).
+function libellerLaParoi() {
+  const el = document.getElementById('caviteLibelle');
+  if (el && Object.keys(byPart).some(p => residueOfEsp(p) !== null))
+    el.textContent = 'Surface électrostatique (suit le périmètre)';
+}
+// Le PARTENAIRE MACROMOLÉCULAIRE (JP, 12/12 : « l'inhibiteur doit pouvoir s'afficher
+// indépendamment du reste ») : sa section et SA case « partner », après la poche — posées
+// seulement quand le modèle a la part, comme la section du visualiseur. Le titre est celui de
+// `panels.ActiveSitePanel.titre_du_partenaire`, écrit en TEXTE (les noms viennent du fichier).
+function titreDuPartenaire(partners) {
+  const morceaux = (partners || []).map(p => {
+    const chaines = (p.chains || []).map(String);
+    const quoi = (chaines.length === 1 ? 'chaîne ' : 'chaînes ') + chaines.join(', ');
+    const nom = p.sous_unite === true ? p.name + ', une autre sous-unité' : p.name;
+    return nom ? nom + ' (' + quoi + ')' : quoi;
+  });
+  return 'Partenaire macromoléculaire — ' + morceaux.join(' ; ');
+}
+function monterLePartenaire() {
+  if (!byPart['partner'] || !(SPEC.partners || []).length) return;
+  const ici = document.getElementById('partenaireIci');
+  const sec = document.createElement('div'); sec.className = 'sec';
+  sec.textContent = titreDuPartenaire(SPEC.partners);
+  const row = document.createElement('label'); row.className = 'row sub';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'partner';
+  cb.checked = true;
+  cb.addEventListener('change', applyVisibility);
+  row.appendChild(cb); row.appendChild(document.createTextNode(' Ball-and-stick'));
+  ici.appendChild(sec); ici.appendChild(row);
+}
+
+// --- LES ÉTIQUETTES (JP, 12/12 : « Oui, noms et longueurs ») : le nom de chaque résidu qui tient
+//     le ligand et la longueur de chaque liaison au métal, que le producteur pose dans le sidecar
+//     (`labels`) — la page ne fait que les dessiner. Répliques de model.longueur_en_clair,
+//     texte_de_l_etiquette, etiquette_visible, metal_mesure et etiquettes_lisibles : une case
+//     « Noms » (PART_DES_NOMS), chaque étiquette suit ce qu'elle nomme, par la règle des parts
+//     (`montre`), et seules les lisibles se dessinent (`placerLesEtiquettes`). ---
+const PART_DES_NOMS = 'noms', PART_DES_CHARGES = 'charges';
+const etiquettes = [];                    // [{ e, el, ancre, visible, taille }]
+let charges = Object.create(null);        // part -> les signes de ses charges (`poserLesCharges`)
+function longueurEnClair(longueur, langue) {
+  const texte = Number(longueur).toFixed(1);
+  return (langue === 'en' ? texte : texte.replace('.', ',')) + ' Å';
+}
+function texteDeLEtiquette(e, langue) {
+  return Object.prototype.hasOwnProperty.call(e, 'length') ? longueurEnClair(e.length, langue)
+    : String(e.name ?? '');
+}
+function etiquetteVisible(e, montre) {
+  const cb = document.getElementById(PART_DES_NOMS);
+  if (cb && !cb.checked) return false;
+  const part = String(e.part ?? '');
+  if (Object.prototype.hasOwnProperty.call(e, 'porteur')) {
+    return montre('intermetal') && [part, String(e.porteur)].every(montre);
+  }
+  return montre(part);
+}
+// Une case de la section « Étiquettes », cochée, comme au Viewer ; la première pose la section.
+function caseDesEtiquettes(id, texte) {
+  const ici = document.getElementById('nomsIci');
+  if (!ici.children.length) {
+    const sec = document.createElement('div'); sec.className = 'sec'; sec.textContent = 'Étiquettes';
+    ici.appendChild(sec);
+  }
+  const row = document.createElement('label'); row.className = 'row sub';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id;
+  cb.checked = true;
+  cb.addEventListener('change', applyVisibility);
+  row.appendChild(cb);
+  row.appendChild(document.createTextNode(' ' + texte));
+  ici.appendChild(row);
+}
+// La case « Noms » et une étiquette par entrée du sidecar — posées seulement quand il en porte. Le
+// texte est écrit dans la langue de la page (`lang` du document), en TEXTE (les noms viennent du
+// fichier).
+function monterLesNoms() {
+  const liste = (SPEC.labels || []).filter(e => Array.isArray(e.pos) && e.pos.length === 3);
+  if (!liste.length) return;
+  caseDesEtiquettes(PART_DES_NOMS, 'Noms');
+  const calque = document.getElementById('etiquettes');
+  const langue = document.documentElement.lang;
+  for (const e of liste) {
+    const el = document.createElement('div');
+    el.className = Object.prototype.hasOwnProperty.call(e, 'length') ? 'etiq longueur' : 'etiq';
+    el.textContent = texteDeLEtiquette(e, langue);
+    el.style.display = 'none';
+    calque.appendChild(el);
+    etiquettes.push({ e, el, ancre: new THREE.Vector3(e.pos[0], e.pos[1], e.pos[2]), visible: false,
+                      taille: null });
+  }
+}
+// Le métal que mesure une longueur, [x, y, z, rayon de sa bille], ou null : un nom, une longueur
+// d'un fichier d'avant le 13/12 ou illisible. Réplique de model.metal_mesure.
+function metalMesure(e) {
+  const c = e.metal, r = e.rayon_du_metal;
+  return Array.isArray(c) && c.length === 3
+    && c.every(x => typeof x === 'number' && Number.isFinite(x))
+    && typeof r === 'number' && Number.isFinite(r) && r > 0 ? [c[0], c[1], c[2], r] : null;
+}
+// Les étiquettes qui se dessinent : dans l'ordre du sidecar, aucune sur une étiquette déjà
+// dessinée, aucune longueur dans le disque de son métal. `places` : null, ou [boîte, disque] —
+// [x0, x1, y0, y1] et [cx, cy, r] en pixels, disque null pour un nom. Réplique de
+// model.etiquettes_lisibles (relecture du 13/12 : les cinq longueurs de 3OSL empilées sur le zinc).
+function etiquettesLisibles(places) {
+  const dessinees = [];
+  return places.map(place => {
+    if (!place) return false;
+    const [[x0, x1, y0, y1], disque] = place;
+    let lisible = !dessinees.some(([b0, b1, c0, c1]) =>
+      Math.min(x1, b1) > Math.max(x0, b0) && Math.min(y1, c1) > Math.max(y0, c0));
+    if (lisible && disque) {
+      const [cx, cy, r] = disque;
+      const dx = cx - Math.min(Math.max(cx, x0), x1), dy = cy - Math.min(Math.max(cy, y0), y1);
+      lisible = dx * dx + dy * dy >= r * r;
+    }
+    if (lisible) dessinees.push([x0, x1, y0, y1]);
+    return lisible;
+  });
+}
+// À chaque image : l'ancre (repère du modèle, que `orienterSelonSesAxes` a seulement tourné)
+// projetée sur l'écran ; une étiquette derrière l'œil ou hors du champ ne se dessine pas, comme au
+// Viewer, ni une étiquette que la règle de lisibilité écarte. Son rectangle : sa taille, mesurée
+// une fois (son texte ne change pas), centrée sur l'ancre (`translate(-50%, -50%)`) ; le disque
+// d'un métal : sa bille projetée, son rayon pris le long du haut de la caméra — quand elle est
+// devant l'œil, comme une ancre (derrière lui, sa projection tomberait en miroir).
+const _projete = new THREE.Vector3(), _bord = new THREE.Vector3(), _haut = new THREE.Vector3();
+const aLEcran = (v, l, h) => [(v.x + 1) / 2 * l, (1 - v.y) / 2 * h];
+function placerLesEtiquettes() {
+  if (!etiquettes.length || !racine) return;
+  const l = stage.clientWidth, h = stage.clientHeight;
+  _haut.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  const places = etiquettes.map(t => {
+    if (!t.visible) return null;
+    _projete.copy(t.ancre).applyMatrix4(racine.matrixWorld).project(camera);
+    if (!(_projete.z > -1 && _projete.z < 1)) return null;
+    const [x, y] = aLEcran(_projete, l, h);
+    t.el.style.left = x.toFixed(1) + 'px';
+    t.el.style.top = y.toFixed(1) + 'px';
+    if (!(t.taille && t.taille[0])) {     // mesurée affichée (cachée, elle mesure 0) ; la
+      t.el.style.display = '';              // règle la cache ensuite, avant que l'image se peigne
+      t.taille = [t.el.offsetWidth, t.el.offsetHeight];
+    }
+    const [w, ht] = t.taille, m = metalMesure(t.e);
+    let disque = null;
+    if (m) {
+      _projete.set(m[0], m[1], m[2]).applyMatrix4(racine.matrixWorld);
+      _bord.copy(_haut).multiplyScalar(m[3]).add(_projete).project(camera);
+      _projete.project(camera);
+      if (_projete.z > -1 && _projete.z < 1) {
+        const [cx, cy] = aLEcran(_projete, l, h), [bx, by] = aLEcran(_bord, l, h);
+        disque = [cx, cy, Math.hypot(bx - cx, by - cy)];
+      }
+    }
+    return [[x - w / 2, x + w / 2, y - ht / 2, y + ht / 2], disque];
+  });
+  etiquettesLisibles(places).forEach((lisible, i) => {
+    etiquettes[i].el.style.display = lisible ? '' : 'none';
+  });
+}
+
+// Une direction que le fichier écrit : trois nombres finis, pas tous nuls — sinon null. Réplique
+// de model.vecteur_lisible (un booléen ou un texte n'en est pas un).
+function vecteurLisible(v) {
+  return Array.isArray(v) && v.length === 3
+    && v.every(x => typeof x === 'number' && Number.isFinite(x)) && v.some(x => x !== 0) ? v : null;
+}
+
+// --- LE CADRAGE D'OUVERTURE (JP, 12/12 : « Ouverture cadrée ok ») : le site, jamais la surface
+//     fantôme — réplique de model.dans_le_cadre_d_ouverture : la règle des parts (`partVisible`)
+//     au périmètre d'ouverture, résidus montrés, toutes les cases cochées sauf la fantôme. ---
+function dansLeCadreDOuverture(part, bouts) {
+  const rayon = Number.isFinite(SPEC.cutoff) ? SPEC.cutoff : 4.5;
+  const cadre = p => partVisible(p, true, rayon, true, q => q !== 'ghost');
+  return cadre(part) && (bouts || []).every(cadre);
+}
+// Les maillages que l'ouverture cadre — ceux du site ; un maillage que la page n'a pas rangé l'est
+// aussi, comme le nœud brut du Viewer ; et tous quand le modèle n'a rien d'autre que sa surface
+// fantôme. Réplique de MolecularScene._acteurs_a_cadrer : ils donnent les axes
+// (`orienterSelonSesAxes`) et le cadrage (`fit`).
+function maillagesCadres(root) {
+  const tous = [], site = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    tous.push(o);
+    if (o.userData.part === undefined || dansLeCadreDOuverture(o.userData.part, o.userData.bouts)) site.push(o);
+  });
+  return site.length ? site : tous;
+}
+
+// --- LA PAROI VUE DE DOS DEVIENT TRANSPARENTE (JP, 13/10 : « pour tourner autour du
+//     ligand, la paroi derrière laquelle l'observateur se trouve doit devenir transparente,
+//     un dégradé sur les côtés et surface pleinement visible depuis l'intérieur »). La règle
+//     est écrite dans feschviewer/model.py (CAVITE_DEVANT / CAVITE_FOND, facteur_de_
+//     transparence) ; ceci en est la transcription GLSL, par fragment : la face avant de la
+//     paroi est son côté cavité (le producteur l'oriente ainsi), c = +|n·v| vue de face avant,
+//     −|n·v| vue de dos (n : la normale, v : vers l'observateur, en repère vue — `normal` et
+//     `vViewPosition` de three), alpha *= smoothstep(FOND, DEVANT, c). Aucun centre à deviner.
+//     Mesuré (Chromium, 13/10) : `onBeforeCompile` sur le matériau du GLB,
+//     `customProgramCacheKey` sinon deux matériaux au même texte partagent le même programme.
+//     Seules les parts de PAROI la reçoivent. ---
+const CAVITE_DEVANT = 0.3, CAVITE_FOND = -0.3;
+function armerLaParoi(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <opaque_fragment>',
+        '{ float c = abs(dot(normalize(normal), normalize(vViewPosition)));\n'
+        + '  if (!gl_FrontFacing) c = -c;\n'
+        + '  diffuseColor.a *= smoothstep(' + CAVITE_FOND.toFixed(3) + ', ' + CAVITE_DEVANT.toFixed(3)
+        + ', c); }\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'paroi-vue-de-dos';
+  mat.needsUpdate = true;
+}
+
+// LE CADRAGE (réplique de MolecularScene.fit, vtk_view.py) : la cible de l'orbite est le CENTRE DU
+// LIGAND (JP, 13/10), et la caméra recule jusqu'à ce que la sphère centrée sur lui qui contient
+// tout le site cadré (`cadres`, `maillagesCadres`) tienne dans la vue, dans la plus petite des
+// deux dimensions de l'écran (la règle de vtkRenderer::ResetCamera). *Jusqu'au 12/12, la page
+// cadrait le modèle entier, surface fantôme comprise : le site n'en était qu'un point.*
+// « Recadrer » revient à ce cadrage. Le modèle a déjà été tourné selon les axes du site
+// (`orienterSelonSesAxes`).
+function fit(root, cadres) {
+  const box = new THREE.Box3();
+  cadres.forEach(o => box.expandByObject(o, true));          // sommet par sommet : le modèle est tourné
+  const center = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+  const lig = byPart['ligand'] || byPart['ligandesp'];
+  if (lig && lig.length) {
+    // Le centre des bornes du ligand DANS LE REPÈRE DU MODÈLE, puis tourné avec lui — celui de
+    // `MolecularScene.centre_du_ligand`. *Mesurées après la rotation, les bornes changent avec
+    // l'orientation, et le pivot de la page s'écartait de celui du Viewer.*
+    const versLeModele = root.matrixWorld.clone().invert();
+    const bl = new THREE.Box3(), p = new THREE.Vector3();
+    for (const o of lig) {
+      const pos = o.geometry.attributes.position;
+      if (!pos) continue;
+      o.updateWorldMatrix(true, false);
+      for (let i = 0; i < pos.count; i++) {
+        bl.expandByPoint(p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(versLeModele));
+      }
+    }
+    if (!bl.isEmpty()) bl.getCenter(center).applyMatrix4(root.matrixWorld);
+  }
+  let r2 = 0;
+  const v = new THREE.Vector3();
+  for (const o of cadres) {
+    const pos = o.geometry.attributes.position;
+    if (!pos) continue;
+    o.updateWorldMatrix(true, false);
+    for (let i = 0; i < pos.count; i++) {
+      r2 = Math.max(r2, v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).distanceToSquared(center));
+    }
+  }
+  const radius = Math.max(Math.sqrt(r2), 1e-3);
+  const demi = (camera.fov * Math.PI / 180) / 2;
+  const aspect = stage.clientWidth / Math.max(stage.clientHeight, 1);
+  const dist = radius / Math.sin(aspect >= 1 ? demi : Math.atan(Math.tan(demi) * aspect));
+  controls.target.copy(center);
+  camera.position.set(center.x, center.y, center.z + dist);
+  camera.near = dist / 200; camera.far = dist * 20; camera.updateProjectionMatrix();
+  controls.update();
+  fitState = { center: center.clone(), dist };
+}
+
+// La règle d'un « part » (réplique de model.active_site_part_visible) : morceau de paroi d'un
+// résidu, ball-and-stick d'un résidu, ou couche à case (ghost / pocketesp / ligandesp / metal /
+// ligand / partner / inter…). `coche` lit l'état d'une case : celle de la page, ou celui que
+// l'ouverture suppose (`dansLeCadreDOuverture`).
+function casesDeLaPage(part) {
+  const cb = document.getElementById(part);
+  return cb ? cb.checked : true;
+}
+function partVisible(part, showRes, radius, showWall, coche = casesDeLaPage) {
+  const resOfWall = residueOfEsp(part);
+  if (resOfWall !== null) return showWall && residueDist[resOfWall] <= radius;
+  if (isResidue(part)) return showRes && residueDist[part] <= radius;
+  return coche(part);
+}
+
+function applyVisibility() {
+  const showRes = document.getElementById('residues').checked;
+  const radius = parseFloat(document.getElementById('radius').value);
+  let shown = 0;
+  const wallCb = document.getElementById('pocketesp');
+  const showWall = wallCb ? wallCb.checked : true;
+  const montre = part => partVisible(part, showRes, radius, showWall);
+  for (const part of Object.keys(byPart)) {
+    const vis = montre(part);
+    if (vis && isResidue(part)) shown++;
+    // Une pièce d'interaction suit sa case ET les deux parts qui dessinent ses bouts.
+    for (const m of byPart[part]) m.visible = vis && (m.userData.bouts || []).every(montre);
+  }
+  // Une étiquette suit la case « Noms » et ce qu'elle nomme ; `placerLesEtiquettes` la dessine.
+  for (const t of etiquettes) t.visible = etiquetteVisible(t.e, montre);
+  // Un signe suit la case « Charges formelles » et la part de son atome.
+  for (const part of Object.keys(charges))
+    for (const s of charges[part]) s.visible = casesDeLaPage(PART_DES_CHARGES) && montre(part);
+  refreshInteractionCounts(radius, montre);
+  const rc = document.getElementById('resCount');
+  if (rc) rc.textContent = showRes
+    ? (shown + ' résidu' + (shown > 1 ? 's' : '') + ' affiché'
+       + (shown > 1 ? 's' : '') + ' dans le périmètre')
+    : 'résidus masqués';
+}
+
+function setEspOpacity(v) {
+  // Peau du ligand : depthWrite actif (cf. setOpacity du modulaire) — opacité uniforme,
+  // stable en rotation. PAROI de la cavité : depthWrite COUPÉ — on regarde la cavité DE
+  // L'EXTÉRIEUR, à travers sa paroi proche, et c'est la paroi du FOND qu'on veut voir.
+  // Mesuré (Chromium, three r185, 13/10) : avec depthWrite actif, la paroi du fond
+  // disparaît ou non SELON L'ORDRE DES TRIANGLES du maillage ; sans écriture de
+  // profondeur, elle est toujours visible, et le ball-and-stick opaque, tracé avant,
+  // reste visible au travers.
+  // La paroi reste TRANSLUCIDE même à 100 % : sa règle « vue de dos, transparente » écrit
+  // l'alpha de chaque fragment, et three force à 1 celui d'un matériau opaque (`OPAQUE`, dans
+  // `opaque_fragment`) — à 100 %, la paroi vue de dos redevenait pleine. Le visualiseur force
+  // de même son acteur translucide (`_armer_la_transparence_cote_observateur`).
+  espMaterials.forEach(mat => {
+    mat.transparent = v < 0.999 || Boolean(mat.userData && mat.userData.wall);
+    mat.opacity = v;
+    mat.depthWrite = !(mat.userData && mat.userData.wall);
+    mat.side = THREE.DoubleSide;
+    mat.needsUpdate = true;
+  });
+}
+
+loader.load(DONNEES.modele, (gltf) => {
+  const root = gltf.scene;
+  scene.add(root);
+  lisserCeQuiNAPasDeNormales(root);
+  // Ranger AVANT d'orienter : les axes sont ceux du site cadré (`maillagesCadres`), comme au Viewer,
+  // et le regard du côté d'où la paroi se voit (`cote_de_la_cavite`, tourné avec le modèle).
+  root.traverse(o => { if (o.isMesh) ranger(o, nomBrut(o, gltf)); });
+  const cadres = maillagesCadres(root);
+  const cote = vecteurLisible(SPEC.cote_de_la_cavite);
+  orienterSelonSesAxes(root, o => cadres.includes(o),
+    cote && new THREE.Vector3(...cote).transformDirection(root.matrixWorld));
+  racine = root;
+  buildInteractionToggles();
+  masquerLesSectionsVides();
+  libellerLaParoi();
+  monterLePartenaire();
+  monterLesNoms();
+  initPocket();
+  fit(root, cadres);
+  charges = poserLesCharges(root, SPEC.charges);          // après le cadrage, qui est celui des atomes
+  if (Object.keys(charges).length) caseDesEtiquettes(PART_DES_CHARGES, 'Charges formelles');
+  setEspOpacity(document.getElementById('opacity').value / 100);
+  applyVisibility();
+  document.getElementById('loading').remove();
+}, (xhr) => {
+  if (xhr && xhr.lengthComputable) {
+    const mb = (xhr.loaded / 1048576).toFixed(1), tot = (xhr.total / 1048576).toFixed(1);
+    document.getElementById('loading').textContent = `Chargement… ${mb}/${tot} Mo`.replaceAll('.', ',');
+  }
+}, (err) => {
+  const el = document.getElementById('loading');
+  let d = err && (err.message || (err.target && ('HTTP ' + err.target.status)) || err.type);
+  el.textContent = 'Erreur de chargement : ' + (d || String(err));   // du texte, jamais du HTML
+});
+
+// --- interactions : la GÉOMÉTRIE (bâtonnets pointillés 3D épais) est DANS le GLB,
+//     une couche « inter{type} » par type ; ici on ne fait que les cases à cocher. ---
+function buildInteractionToggles() {
+  const style = SPEC.interaction_style || {};
+  const counts = SPEC.interaction_counts || {};
+  const box = document.getElementById('interactions');
+  Object.keys(style).forEach(type => {
+    const st = style[type];
+    const part = 'inter' + type;
+    const n = counts[type] || 0;
+    // La case se decide sur le TOTAL du type, jamais sur le compte filtre par le rayon.
+    // /!\ REGRESSION EVITEE ICI, et elle etait grave : depuis que `build_spec` compte au
+    // cutoff (4,5 A par defaut), un pont salin (5,5 A) ou un pi-cation (6,0 A) sortait a
+    // ZERO au chargement -> case GRISEE. L'eleve ouvrait le curseur a 12 A, voyait le
+    // nombre passer a 1... et ne pouvait toujours pas afficher le trait. Les criteres de
+    // PLIP eux-memes sont AU-DESSUS du cutoff par defaut : ce n'etait pas un cas de coin.
+    const total = (SPEC.interactions || []).reduce(
+      (acc, it) => acc + (it.type === type ? 1 : 0), 0);
+    // /!\ Ces deux lignes avaient DISPARU le 29/08 (42389a98) : `cb` et `row` n'etaient plus
+    // declares, `buildInteractionToggles` levait une ReferenceError au premier type, et tout
+    // ce qui suit le chargement (perimetre, cadrage, opacite, visibilite, retrait de
+    // « Chargement… ») ne s'executait plus sur la page publiee. Relu le 13/10.
+    const row = document.createElement('label'); row.className = 'row';
+    const cb = document.createElement('input'); cb.type = 'checkbox';
+    cb.id = part;                           // = nom de couche → applyVisibility gere
+    cb.checked = total > 0; cb.disabled = total === 0;
+    const sw = document.createElement('span'); sw.className = 'swatch';
+    sw.style.borderTopColor = st.color;
+    const txt = document.createElement('span');
+    txt.id = 'count' + type;                // recompte quand le perimetre bouge
+    txt.textContent = (st.label || type) + ' (' + n + ')';
+    row.appendChild(cb); row.appendChild(sw); row.appendChild(txt);
+    box.appendChild(row);
+    cb.addEventListener('change', applyVisibility);
+  });
+}
+
+// --- LES SIX COMPTEURS SUIVENT LE PERIMETRE, et c'est une reparation. ---
+// Avant, ils etaient ecrits UNE FOIS depuis SPEC.interaction_counts et ne bougeaient
+// plus jamais : l'eleve deplacait le curseur pose juste au-dessus, la poche grandissait,
+// et « Liaisons hydrogene (4) » restait fige. L'interface enseignait une causalite qui
+// n'existe pas. Chaque interaction porte maintenant sa distance au ligand (`dist`), et
+// on recompte ce qui est DANS le perimetre montre.
+//
+// Depuis le 12/12, chaque interaction nomme ses deux bouts (`part`, `porteur`) et chaque piece
+// du GLB aussi (« inter{type}~{part}_{porteur} ») : le nombre compte les pieces que la case
+// MONTRE, celles dont les deux bouts sont a l'ecran (`montre`, la regle des parts) — une piece
+// du partenaire seulement quand le partenaire l'est. Replique de model.interaction_comptee :
+// une interaction d'un modele d'avant (sans bouts) garde sa distance, et compte toujours sans
+// distance. La case se decide toujours sur le TOTAL : une case grisee sur un type qui a des
+// traits a montrer mentirait.
+function refreshInteractionCounts(radius, montre) {
+  const style = SPEC.interaction_style || {};
+  const inter = SPEC.interactions || [];
+  Object.keys(style).forEach(type => {
+    const el = document.getElementById('count' + type);
+    if (!el) return;
+    let n = 0;
+    for (const it of inter) {
+      if (it.type !== type) continue;
+      const bouts = [it.part, it.porteur];
+      if (bouts.every(b => typeof b === 'string' && b.length > 0)) {
+        if (bouts.every(montre)) n++;
+      } else if (it.dist === undefined || it.dist === null || Number(it.dist) <= radius) n++;
+    }
+    el.textContent = (style[type].label || type) + ' (' + n + ')';
+  });
+}
+
+// --- périmètre de poche : le ball-and-stick COMPLET est chargé ; le curseur
+//     choisit quels résidus afficher (distance au ligand <= rayon). ---
+function initPocket() {
+  const radius = document.getElementById('radius');
+  const val = document.getElementById('radiusVal');
+  radius.max = String(borneDuPerimetre(residueDist, SPEC.rayon_du_voisinage));
+  // LE MEME DEFAUT QUE LA LIGNE DU RESUME, VINGT-QUATRE LIGNES PLUS BAS, ET IL Y EST
+  // RESTE APRES SA REPARATION. `SPEC.cutoff || 4.5` puis `def.toFixed(1)` : une chaine
+  // est TRUTHY, elle traverse le `||`, et `.toFixed` n'existe pas dessus.
+  //   -> TypeError: def.toFixed is not a function
+  // Mesure sous Node sur le corps livre : cutoff="cinq" TUE initPocket(), donc le curseur
+  // n'est jamais cable, donc TOUT CE QUI SUIT dans le script ne s'execute pas. C'est PIRE
+  // que la ligne du resume : celle-la gatait une phrase, celle-ci emporte la page.
+  //
+  // ICI ON RETOMBE SUR 4,5 ET C'EST VOULU : ce n'est pas une mesure qu'on affiche, c'est
+  // un CURSEUR qu'il faut bien poser quelque part, et l'eleve le deplace aussitot. Ce qui
+  // ne doit pas mentir, c'est le RESUME — et lui dit « rayon non indique ». Un zero ecrit
+  // expres est fini, donc il passe : le curseur va a 0 et se cale sur son minimum.
+  const def = Number.isFinite(SPEC.cutoff) ? SPEC.cutoff : 4.5;
+  radius.value = String(def);
+  val.textContent = Number(radius.value).toFixed(1).replace('.', ',');
+}
+
+// LA BORNE HAUTE DU CURSEUR (réplique de model.borne_du_perimetre) : le rayon jusqu'où le
+// producteur a dessiné TOUS les résidus (`rayon_du_voisinage`), sans dépasser le résidu dessiné le
+// plus lointain arrondi à l'Å supérieur (12 sans résidu), ni 20 Å ; au moins 3,5 Å. Un modèle
+// d'avant le 13/12, sans rayon lisible, garde le résidu le plus lointain. *Sur 3OSL, le curseur
+// montait à 18 Å et n'y montrait que 90 résidus du récepteur sur 167 (relecture du 13/12).*
+const PERIMETRE_MAXIMAL_AU_MOINS = 3.5, PERIMETRE_PLAFOND = 20;
+function borneDuPerimetre(dist, rayonDuVoisinage) {
+  const distances = Object.values(dist);
+  let borne = Math.min(PERIMETRE_PLAFOND, Math.ceil(distances.length ? Math.max(...distances) : 12));
+  if (typeof rayonDuVoisinage === 'number' && Number.isFinite(rayonDuVoisinage) && rayonDuVoisinage > 0)
+    borne = Math.min(borne, rayonDuVoisinage);
+  return Math.max(PERIMETRE_MAXIMAL_AU_MOINS, borne);
+}
+
+// --- câblage des cases de couches + curseur de périmètre ---
+['ghost', 'ligand', 'ligandesp', 'pocketesp', 'residues', 'metal'].forEach(id => {
+  const cb = document.getElementById(id);
+  if (cb) cb.addEventListener('change', applyVisibility);
+});
+document.getElementById('radius').addEventListener('input', e => {
+  document.getElementById('radiusVal').textContent = parseFloat(e.target.value).toFixed(1).replace('.', ',');
+  applyVisibility();
+});
+
+document.getElementById('rot').addEventListener('change', e => controls.autoRotate = e.target.checked);
+document.getElementById('speed').addEventListener('input', e => controls.autoRotateSpeed = e.target.value / 10);
+document.getElementById('opacity').addEventListener('input', e => setEspOpacity(e.target.value / 100));
+document.getElementById('reset').addEventListener('click', () => {
+  if (fitState) { controls.target.copy(fitState.center);
+    camera.position.set(fitState.center.x, fitState.center.y, fitState.center.z + fitState.dist);
+    controls.update(); }
+});
+addEventListener('resize', () => {
+  camera.aspect = stage.clientWidth / stage.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+});
+(function animate() {
+  requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera);
+  placerLesEtiquettes();
+})();
+</script>
+</body>
+</html>
